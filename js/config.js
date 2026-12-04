@@ -3,11 +3,28 @@ const SUPABASE_URL = 'https://lktucbibgebxxhrihazj.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxrdHVjYmliZ2VieHhocmloYXpqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMzNTMzMjQsImV4cCI6MjA4ODkyOTMyNH0.-GPhVPoawI8VM0JF1ZRsL28GwOuRWoV8R9vynDj3qiM';
 
 const SB = {
+  // Trae TODAS las filas en bloques de 1000 (Supabase corta en 1000 por petición)
   async get(tabla) {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/${tabla}?select=*&order=created_at.desc`, {
-      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${getAuthToken()}` }
-    });
-    return r.ok ? r.json() : [];
+    const PAGE = 1000;
+    let todos = [];
+    let desde = 0;
+    while (true) {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/${tabla}?select=*&order=created_at.desc`, {
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${getAuthToken()}`,
+          'Range-Unit': 'items',
+          'Range': `${desde}-${desde + PAGE - 1}`
+        }
+      });
+      if (!r.ok) break;
+      const bloque = await r.json();
+      todos = todos.concat(bloque);
+      if (bloque.length < PAGE) break;
+      desde += PAGE;
+      if (desde > 50000) break; // tope de seguridad
+    }
+    return todos;
   },
   async insert(tabla, data) {
     const r = await fetch(`${SUPABASE_URL}/rest/v1/${tabla}`, {
